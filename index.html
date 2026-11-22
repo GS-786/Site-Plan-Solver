@@ -56,6 +56,8 @@ header.top{display:grid;grid-template-columns:minmax(360px,1fr) auto auto;gap:22
 .who b{font:600 12.5px var(--mono);color:var(--ink)}
 .who a{font-weight:700;color:var(--accent);text-decoration:none;border-left:1px solid var(--line-strong);padding-left:8px}
 .who a:hover{text-decoration:underline}
+.who .lic{border-left:1px solid var(--line-strong);padding-left:8px}
+.who .lic[hidden]{display:none}
 @media print{.who{display:none!important}}
 .prepared{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit}
 .prepared .t{text-align:right;line-height:1.2}
@@ -369,7 +371,7 @@ footer.foot .fine{font-family:var(--sans);font-size:12px}
       <div class="subtitle">Site coordinates, boundary plans, surroundings &amp; investigation points</div>
       <p>Read coordinates from a PDF, spreadsheet, photo or your own typing. Get the boundary drawn with every distance, bearing and area, measure on screen, issue the layout sheet to CAD, map the surroundings and set out boreholes and tests.</p>
       <span class="status" id="status"><i></i><span id="statusTxt">PDF · Excel · Image OCR · Manual entry</span></span>
-      <span class="who" id="whoBox" hidden>Signed in as <b id="whoEmail"></b><a href="/cdn-cgi/access/logout">Sign out</a></span>
+      <span class="who" id="whoBox" hidden>Signed in as <b id="whoEmail"></b><span class="lic" id="whoLic" hidden></span><a href="/logout">Sign out</a></span>
     </div>
     <div class="actions">
       <button class="btn primary" type="button" data-go="coords"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Import coordinates</button>
@@ -921,23 +923,23 @@ footer.foot .fine{font-family:var(--sans);font-size:12px}
 
 <script>
 'use strict';
-/* ================= Signed-in user (Cloudflare Access) =================
-   When the site sits behind Cloudflare Access, show who is signed in and a
-   Sign out link. Anywhere else (localhost, a saved copy) nothing is shown. */
+/* ================= Signed-in user =================
+   On the protected site (functions/_middleware.js) /auth/me says who is
+   signed in and until when their licence runs. Anywhere else (GitHub Pages,
+   a plain local server, a saved copy) it doesn't answer and nothing shows. */
 (function(){
-  const show=email=>{if(!email)return;document.getElementById('whoEmail').textContent=email;document.getElementById('whoBox').hidden=false};
-  try{
-    const m=document.cookie.match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
-    if(m){
-      const p=m[1].split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-      const json=decodeURIComponent(atob(p+'='.repeat((4-p.length%4)%4)).split('').map(c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join(''));
-      const email=JSON.parse(json).email;
-      if(email){show(email);return}
+  if(!/^https?:$/.test(location.protocol)||/\.github\.io$/i.test(location.hostname))return;
+  fetch('/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!j.email)return;
+    document.getElementById('whoEmail').textContent=j.email;
+    if(j.licence){
+      const d=new Date(j.licence+'T12:00:00Z');
+      const lic=document.getElementById('whoLic');
+      lic.textContent='Licence to '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+      lic.hidden=false;
     }
-  }catch(e){}
-  if(location.protocol==='https:'&&!/\.github\.io$/i.test(location.hostname)){
-    fetch('/cdn-cgi/access/get-identity',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>j&&show(j.email)).catch(()=>{});
-  }
+    document.getElementById('whoBox').hidden=false;
+  }).catch(()=>{});
 })();
 /* ================= Setup ================= */
 const LIB={
